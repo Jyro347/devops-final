@@ -1,0 +1,49 @@
+---
+- name: Deploy DevOps Final Project stack
+  hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+    - name: Check if Docker is installed
+      ansible.builtin.command: which docker
+      register: docker_check
+      ignore_errors: true
+      changed_when: false
+
+    - name: Install Docker if not present
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - docker-compose-plugin
+        state: present
+        update_cache: true
+      when: docker_check.rc != 0
+
+    - name: Create /opt/devops-final directory
+      ansible.builtin.file:
+        path: /opt/devops-final
+        state: directory
+        mode: '0755'
+
+    - name: Copy docker-compose.yml to /opt/devops-final
+      ansible.builtin.copy:
+        src: docker-compose.yml
+        dest: /opt/devops-final/docker-compose.yml
+        mode: '0644'
+
+    - name: Copy prometheus.yml to /opt/devops-final
+      ansible.builtin.copy:
+        src: prometheus.yml
+        dest: /opt/devops-final/prometheus.yml
+        mode: '0644'
+
+    - name: Start stack with docker compose up -d
+      ansible.builtin.command: docker compose up -d
+      args:
+        chdir: /opt/devops-final
+      register: compose_result
+      changed_when: >-
+        'Started' in compose_result.stderr or
+        'Created' in compose_result.stderr or
+        'Recreated' in compose_result.stderr
